@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XHugoClans – HugoSMP Clan-Portal</title>
+  <style>
+    :root { --bg:#0b0e14; --card:#131824; --border:#232c3d; --text:#e6edf3; --muted:#8b949e; --accent:#3b82f6; --gold:#f59e0b; --vip:#a855f7; --green:#10b981; --red:#ef4444; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,sans-serif; }
+    body { background:var(--bg); color:var(--text); padding:20px; line-height:1.5; }
+    .wrap { max-width:1050px; margin:0 auto; }
+    header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; padding-bottom:16px; border-bottom:1px solid var(--border); margin-bottom:18px; gap:10px; }
+    .logo { font-size:1.8rem; font-weight:800; } .logo span { color:var(--accent); }
+    .btn { background:var(--accent); color:#fff; border:none; padding:8px 13px; border-radius:8px; font-weight:600; cursor:pointer; font-size:0.84rem; }
+    .btn-gold { background:var(--gold); color:#000; } .btn-vip { background:var(--vip); color:#fff; }
+    .btn-green { background:var(--green); color:#000; } .btn-red { background:var(--red); color:#fff; }
+    .btn-dark { background:var(--card); border:1px solid var(--border); color:var(--text); }
+    .box { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:18px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-bottom:18px; }
+    .row { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border); gap:10px; flex-wrap:wrap; }
+    .row:last-child { border-bottom:none; }
+    .blur { filter:blur(4px); user-select:none; }
+    .pill { padding:2px 7px; border-radius:6px; font-size:0.72rem; font-weight:700; margin-left:5px; }
+    .p-vip { background:rgba(168,85,247,.2); color:var(--vip); }
+    .p-ok { background:rgba(16,185,129,.18); color:var(--green); }
+    .p-bad { background:rgba(239,68,68,.18); color:var(--red); }
+    input, textarea { background:var(--bg); border:1px solid var(--border); color:var(--text); padding:8px 11px; border-radius:8px; width:100%; margin-top:6px; }
+    .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.8); display:none; align-items:center; justify-content:center; padding:16px; z-index:99; }
+    .modal { background:var(--card); border:1px solid var(--border); border-radius:14px; max-width:480px; width:100%; padding:20px; max-height:90vh; overflow-y:auto; }
+    .chat { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:8px; max-height:130px; overflow-y:auto; margin:8px 0; font-size:0.85rem; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><div class="logo"><span>X</span>HugoClans</div><small style="color:var(--muted)">Stats, Trusted-Check &amp; Bewerbungsportal</small></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-dark" id="modeBtn" onclick="nextMode()">Modus: Free (0 $)</button>
+      <button class="btn btn-dark" onclick="openInbox()">Chats (<span id="appCount">0</span>)</button>
+      <button class="btn btn-gold" onclick="openLogin()">Leader-Login</button>
+    </div>
+  </header>
+
+  <div class="box" id="alarmBox" style="display:none;border-color:var(--accent);"></div>
+
+  <div class="box" id="leaderBox" style="display:none;border-color:var(--gold);">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h3 id="leaderTitle">Clan-Verwaltung</h3>
+      <button class="btn btn-dark" onclick="logout()">Logout</button>
+    </div>
+    <div id="leaderApps" style="margin-top:10px;"></div>
+  </div>
+
+  <div class="grid">
+    <div class="box" style="margin:0;"><small style="color:var(--muted)">ELYTRA PREIS</small><h3>911M $ <span style="color:var(--red);font-size:.85rem;">-63,6%</span></h3></div>
+    <div class="box" style="margin:0;"><small style="color:var(--muted)">TOP-10 CLAN INDEX</small><h3>14,8B $ <span style="color:var(--green);font-size:.85rem;">+4,2%</span></h3></div>
+    <div class="box" style="margin:0;"><small style="color:var(--muted)">FAVORITEN</small><h3 id="favCount">0 Clans</h3></div>
+  </div>
+
+  <div class="box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+      <h3>Clan-Rangliste (Stern = Preis-Alarm ab Pro)</h3>
+      <input type="text" id="search" placeholder="Clan suchen..." onkeyup="render()" style="width:200px;margin:0;" />
+    </div>
+    <div id="clanList"></div>
+  </div>
+
+  <div class="box" style="border-color:var(--vip);">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <div><span class="pill p-vip" style="margin:0;">NUR VIP (1M $)</span><h3 style="margin-top:4px;">Kleine-Clans Sicherheits-Rangliste (Trusted vs. Warnung)</h3></div>
+      <button class="btn btn-vip" onclick="setMode('vip')">VIP testen</button>
+    </div>
+    <div id="vipLock" style="margin-top:12px;color:var(--muted);">Nur mit VIP (1.000.000 Ingame-$) sichtbar: Sieh sofort, welche kleinen Clans scammen und welche trusted sind.</div>
+    <div id="vipList" style="display:none;margin-top:12px;"></div>
+  </div>
+
+  <div class="grid">
+    <div class="box" style="margin:0;"><h4>Free (0 $)</h4><p style="color:var(--muted);font-size:.88rem;">Basis-Clans ansehen. Keine Bewerbungen, kein Trusted-Check.</p></div>
+    <div class="box" style="margin:0;"><h4>Pro (200k Ingame-$)</h4><p style="color:var(--muted);font-size:.88rem;">Direkt-Bewerbung, Leader-Chat, Favoriten-Alarm &amp; Trusted-Check.</p></div>
+    <div class="box" style="margin:0;"><h4>VIP (1M Ingame-$)</h4><p style="color:var(--muted);font-size:.88rem;">VIP-Prioritaet bei Bewerbungen + Kleine-Clans Scammer/Trusted-Liste.</p></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="clanModal" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal">
+    <h3 id="mTitle">Clan</h3>
+    <p id="mInfo" style="color:var(--muted);font-size:.9rem;margin:6px 0;"></p>
+    <div id="mPaywall" style="background:rgba(245,158,11,.1);padding:12px;border-radius:8px;margin-top:10px;text-align:center;">
+      <p style="color:var(--gold);font-weight:700;">Bewerbung &amp; Chat erst ab Pro (200k $)</p>
+      <button class="btn btn-gold" style="margin-top:8px;" onclick="setMode('pro');openClan(curClan.id);">Pro-Demo aktivieren</button>
+    </div>
+    <div id="mApply" style="display:none;margin-top:10px;">
+      <span id="vipTag" class="pill p-vip" style="display:none;margin:0 0 6px 0;">VIP-PRIORITAET AKTIV</span>
+      <input type="text" id="appName" placeholder="Dein Ingame-Name" />
+      <textarea id="appMsg" rows="2" placeholder="Nachricht an Clan-Leader..."></textarea>
+      <button class="btn btn-green" style="width:100%;margin-top:8px;" onclick="sendApp()">Bewerbung absenden</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="loginModal" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal">
+    <h3>Clan-Leader Login</h3>
+    <p style="color:var(--muted);font-size:.88rem;">Demo-Code fuer Zoom8: <b>67XmasZoom</b></p>
+    <input type="text" id="codeInput" placeholder="Clan-Code eingeben..." />
+    <button class="btn btn-gold" style="width:100%;margin-top:10px;" onclick="doLogin()">Einloggen</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="inboxModal" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal"><h3>Meine Bewerbungen &amp; Chats</h3><div id="inboxList" style="margin-top:10px;"></div></div>
+</div>
+
+<script>
+var mode = 'free', curClan = null, leaderClan = null;
+var clans = [
+  { id:'zoom8', name:'Zoom8', code:'67XmasZoom', tier:'free', trust:'trusted', leader:'ZoomLeader', val:'890M $', diff:120 },
+  { id:'alpha', name:'Clan Alpha', code:'Alpha2026', tier:'free', trust:'trusted', leader:'MaxPvP', val:'420M $', diff:35 },
+  { id:'titan', name:'Top-Clan Titan', code:'TitanVIP', tier:'pro', trust:'trusted', leader:'KingTitan', val:'4.850M $', diff:610 },
+  { id:'dark', name:'DarkDealers', code:'Dark99', tier:'pro', trust:'warn', leader:'ShadowX', val:'1.150M $', diff:-240 }
+];
+var smallClans = [
+  { name:'MiniBuilders', ok:true, info:'98% Trusted - 12 faire Trades bestaetigt.' },
+  { name:'FastRichSMP', ok:false, info:'Warnung - 3 Meldungen wegen Fake-Giveaways.' },
+  { name:'FreeElytra99', ok:false, info:'Warnung - Lockt Spieler in PvP-Fallen.' }
+];
+var favs = JSON.parse(localStorage.getItem('xh_favs') || '[]');
+var apps = JSON.parse(localStorage.getItem('xh_apps') || '[]');
+
+function setMode(m) {
+  mode = m;
+  var b = document.getElementById('modeBtn');
+  b.textContent = m==='free' ? 'Modus: Free (0 $)' : m==='pro' ? 'Modus: PRO (200k $)' : 'Modus: VIP (1M $)';
+  document.getElementById('alarmBox').style.display = m==='free' ? 'none' : 'block';
+  document.getElementById('vipLock').style.display = m==='vip' ? 'none' : 'block';
+  document.getElementById('vipList').style.display = m==='vip' ? 'block' : 'none';
+  if (m==='vip') {
+    document.getElementById('vipList').innerHTML = smallClans.map(function(s){
+      return '<div class="row"><div><b>'+s.name+'</b> <span class="pill '+(s.ok?'p-ok':'p-bad')+'">'+(s.ok?'Trusted':'Warnung')+'</span><div style="color:var(--muted);font-size:.84rem;">'+s.info+'</div></div></div>';
+    }).join('');
+  }
+  updateAlarms(); render();
+}
+function nextMode() { setMode(mode==='free' ? 'pro' : mode==='pro' ? 'vip' : 'free'); }
+
+function toggleFav(id) {
+  if (mode==='free') return alert('Favoriten-Alarm ab Pro (200k $) verfuegbar! Klick oben auf "Modus: Free" zum Testen.');
+  favs = favs.indexOf(id)>-1 ? favs.filter(function(x){return x!==id;}) : favs.concat(id);
+  localStorage.setItem('xh_favs', JSON.stringify(favs));
+  updateAlarms(); render();
+}
+
+function updateAlarms() {
+document.getElementById('favCount').textContent = favs.length + ' Clans';
+var box = document.getElementById('alarmBox');
+if (!favs.length) { box.innerHTML = 'Preis-Alarm: Markiere Clans mit Stern fuer Kurs-Updates!'; return; }
+box.innerHTML = 'Live-Alarm: ' + favs.map(function(id){
+var c = clans.find(function(x){return x.id===id;});
+return c ? c.name + (c.diff>=0 ? ' +' + c.diff + 'M $' : ' ' + c.diff + 'M $') : '';
+}).join(' | ');
+}
+function render() {
+var q = document.getElementById('search').value.toLowerCase();
+document.getElementById('appCount').textContent = apps.length;
+document.getElementById('clanList').innerHTML = clans.filter(function(c){
+return c.name.toLowerCase().indexOf(q)>-1;
+}).map(function(c){
+var isFav = favs.indexOf(c.id)>-1;
+var lock = c.tier==='pro' && mode==='free';
+var trust = mode==='free' ? 'Ab Pro' : (c.trust==='trusted' ? 'Trusted' : 'Vorsicht');
+var trustClass = mode==='free' ? '' : (c.trust==='trusted' ? 'p-ok' : 'p-bad');
+var starColor = isFav ? 'var(--gold)' : 'var(--muted)';
+var btnClass = mode==='free' ? 'btn-dark' : 'btn-green';
+var btnText = mode==='free' ? 'Bewerben (Pro)' : 'Bewerben';
+return '' +
+'' +
+'' + (isFav ? '★' : '☆') + ' ' +
+'' + c.name + '' +
+'' + trust + '' +
+'' +
+'Wert: ' + c.val + ' | 7T: ' + (c.diff>=0 ? '+' : '') + c.diff + 'M $' +
+'' + btnText + '' +
+'';
+}).join('');
+}
+function openClan(id) {
+curClan = clans.find(function(x){return x.id===id;});
+document.getElementById('mTitle').textContent = curClan.name + ' (Leader: ' + curClan.leader + ')';
+document.getElementById('mInfo').textContent = mode==='free' ? 'Details & Trusted-Check ab Pro sichtbar.' : 'Wert: ' + curClan.val + ' | Status: ' + curClan.trust;
+document.getElementById('mPaywall').style.display = mode==='free' ? 'block' : 'none';
+document.getElementById('mApply').style.display = mode==='free' ? 'none' : 'block';
+document.getElementById('vipTag').style.display = mode==='vip' ? 'inline-block' : 'none';
+document.getElementById('clanModal').style.display = 'flex';
+}
+function sendApp() {
+var p = document.getElementById('appName').value.trim(), m = document.getElementById('appMsg').value.trim();
+if (!p || !m) return alert('Name und Nachricht eingeben!');
+apps.push({ id:Date.now(), clanId:curClan.id, clanName:curClan.name, player:p, vip:mode==='vip', status:'Offen', msgs:[p + ': ' + m] });
+localStorage.setItem('xh_apps', JSON.stringify(apps));
+document.getElementById('appName').value = '';
+document.getElementById('appMsg').value = '';
+document.getElementById('clanModal').style.display = 'none';
+render(); if (leaderClan) renderLeader();
+alert('Gesendet! Logg dich jetzt oben bei Leader-Login mit "' + curClan.code + '" ein.');
+}
+function openLogin() { document.getElementById('loginModal').style.display = 'flex'; }
+function doLogin() {
+var code = document.getElementById('codeInput').value.trim();
+leaderClan = clans.find(function(c){return c.code===code;});
+if (!leaderClan) return alert('Falscher Code! (Demo: 67XmasZoom)');
+document.getElementById('loginModal').style.display = 'none';
+document.getElementById('leaderBox').style.display = 'block';
+document.getElementById('leaderTitle').textContent = 'Leader-Dashboard: ' + leaderClan.name;
+renderLeader();
+}
+function logout() { leaderClan = null; document.getElementById('leaderBox').style.display = 'none'; }
+function renderLeader() {
+var list = apps.filter(function(a){return a.clanId===leaderClan.id;}).sort(function(a,b){return (b.vip?1:0)-(a.vip?1:0);});
+document.getElementById('leaderApps').innerHTML = !list.length ? 'Keine Bewerbungen.' : list.map(function(a){
+var vipHtml = a.vip ? 'VIP-PRIORITAET' : '';
+return '' +
+'' +
+'' + a.player + '' + vipHtml + ' (' + a.status + ')' +
+'' +
+'Annehmen ' +
+'Ablehnen' +
+'' +
+'' +
+'' + a.msgs.join('
+') + '' +
+'' +
+'' +
+'Senden' +
+'' +
+'';
+}).join('');
+}
+function setStat(id, st) {
+var a = apps.find(function(x){return x.id===id;});
+a.status = st; a.msgs.push(leaderClan.leader + ': Status -> ' + st);
+localStorage.setItem('xh_apps', JSON.stringify(apps)); renderLeader();
+}
+function reply(id, isLeader) {
+var a = apps.find(function(x){return x.id===id;});
+var inp = document.getElementById((isLeader?'r_':'u_') + id);
+if (!inp.value.trim()) return;
+a.msgs.push((isLeader?leaderClan.leader:a.player) + ': ' + inp.value.trim());
+localStorage.setItem('xh_apps', JSON.stringify(apps));
+isLeader ? renderLeader() : openInbox();
+}
+function openInbox() {
+document.getElementById('inboxList').innerHTML = mode==='free' ? 'Erst ab Pro (200k $) verfuegbar!' : !apps.length ? 'Noch keine Bewerbungen.' : apps.map(function(a){
+return '' +
+'' + a.clanName + ' (' + a.status + ')' +
+'' + a.msgs.join('
+') + '' +
+'' +
+'' +
+'Senden' +
+'' +
+'';
+}).join('');
+document.getElementById('inboxModal').style.display = 'flex';
+}
+render();
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XClans für HugoSMP – Clan-Verzeichnis &amp; Bewerbungsportal</title>
+  <style>
+    :root { --bg:#0b0e14; --card:#131824; --border:#232c3d; --text:#e6edf3; --muted:#8b949e; --accent:#3b82f6; --gold:#f59e0b; --vip:#a855f7; --green:#10b981; --red:#ef4444; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,sans-serif; }
+    body { background:var(--bg); color:var(--text); padding:20px; line-height:1.5; }
+    .wrap { max-width:1050px; margin:0 auto; }
+    header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; padding-bottom:16px; border-bottom:1px solid var(--border); margin-bottom:18px; gap:10px; }
+    .logo { font-size:1.75rem; font-weight:800; } .logo span { color:var(--accent); }
+    .btn { background:var(--accent); color:#fff; border:none; padding:8px 13px; border-radius:8px; font-weight:600; cursor:pointer; font-size:0.84rem; }
+    .btn-gold { background:var(--gold); color:#000; } .btn-vip { background:var(--vip); color:#fff; }
+    .btn-green { background:var(--green); color:#000; } .btn-red { background:var(--red); color:#fff; }
+    .btn-dark { background:var(--card); border:1px solid var(--border); color:var(--text); }
+    .btn-auth { background:#10b981; color:#000; font-weight:700; }
+    .box { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:18px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-bottom:18px; }
+    .row { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border); gap:10px; flex-wrap:wrap; }
+    .row:last-child { border-bottom:none; }
+    .pill { padding:2px 7px; border-radius:6px; font-size:0.72rem; font-weight:700; margin-left:5px; }
+    .p-gold { background:rgba(245,158,11,.18); color:var(--gold); }
+    .p-vip { background:rgba(168,85,247,.2); color:var(--vip); }
+    .p-ok { background:rgba(16,185,129,.18); color:var(--green); }
+    .p-bad { background:rgba(239,68,68,.18); color:var(--red); }
+    input, textarea { background:var(--bg); border:1px solid var(--border); color:var(--text); padding:8px 11px; border-radius:8px; width:100%; margin-top:6px; }
+    .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.8); display:none; align-items:center; justify-content:center; padding:16px; z-index:99; }
+    .modal { background:var(--card); border:1px solid var(--border); border-radius:14px; max-width:500px; width:100%; padding:20px; max-height:90vh; overflow-y:auto; }
+    .chat { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:8px; max-height:130px; overflow-y:auto; margin:8px 0; font-size:0.85rem; }
+    footer { margin-top:24px; padding-top:16px; border-top:1px solid var(--border); color:var(--muted); font-size:13px; text-align:center; }
+    footer a { color:var(--accent); text-decoration:none; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="logo"><span>X</span>Clans <small style="font-size:0.95rem;color:var(--muted);font-weight:600;">für HugoSMP</small></div>
+      <small style="color:var(--muted)">Community Clan-Verzeichnis, Trusted-Check &amp; Bewerbungsportal</small>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <button class="btn btn-auth" id="authBtn" onclick="toggleDemoAuth()">Mit HugoAuth anmelden</button>
+      <button class="btn btn-dark" id="modeBtn" onclick="nextMode()">Modus: Free (0 $)</button>
+      <button class="btn btn-dark" onclick="openInbox()">Bewerbungen (<span id="appCount">0</span>)</button>
+    </div>
+  </header>
+
+  <div class="box" id="alarmBox" style="display:none;border-color:var(--accent);"></div>
+
+  <div class="box" id="leaderBox" style="display:none;border-color:var(--gold);">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <div>
+        <span class="pill p-gold" style="margin:0;">CLAN-VERWALTUNG (HUGOAUTH)</span>
+        <h3 style="margin-top:4px;">Eingehende Bewerbungen</h3>
+      </div>
+      <button class="btn btn-dark" onclick="document.getElementById('leaderBox').style.display='none'">Ausblenden</button>
+    </div>
+    <div id="leaderApps" style="margin-top:10px;"></div>
+  </div>
+
+  <div class="grid">
+    <div class="box" style="margin:0;"><small style="color:var(--muted)">MARKT-INDEX (API)</small><h3>Elytra: 911M $ <span style="color:var(--red);font-size:.85rem;">-63,6%</span></h3></div>
+    <div class="box" style="margin:0;"><small style="color:var(--muted)">EINGETRAGENE CLANS</small><h3>4 Clans <span style="color:var(--green);font-size:.85rem;">Selbst-Eintrag</span></h3></div>
+    <div class="box" style="margin:0;"><small style="color:var(--muted)">DEINE FAVORITEN</small><h3 id="favCount">0 Clans</h3></div>
+  </div>
+
+  <div class="box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+      <h3>Clan-Verzeichnis (Stern = Favorit ab Pro)</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-gold" onclick="openLeaderSwitch()">Clan-Leader Ansicht</button>
+        <input type="text" id="search" placeholder="Clan suchen..." onkeyup="render()" style="width:190px;margin:0;" />
+      </div>
+    </div>
+    <div id="clanList"></div>
+  </div>
+
+  <div class="box" style="border-color:var(--vip);">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <div>
+        <span class="pill p-vip" style="margin:0;">NUR VIP (1M $ ÜBER HUGOPAY)</span>
+        <h3 style="margin-top:4px;">Kleine-Clans Erfahrungs- &amp; Vertrauensliste</h3>
+      </div>
+      <button class="btn btn-vip" onclick="setMode('vip')">VIP-Vorschau</button>
+    </div>
+    <div id="vipLock" style="margin-top:12px;color:var(--muted);">Nur mit VIP (1.000.000 Ingame-$ über HugoPay) sichtbar: Community-Erfahrungen zu kleineren Clans.</div>
+    <div id="vipList" style="display:none;margin-top:12px;"></div>
+  </div>
+
+  <div class="grid">
+    <div class="box" style="margin:0;"><h4>Free (0 $)</h4><p style="color:var(--muted);font-size:.88rem;">Öffentliche Clan-Übersicht ansehen. Bewerbung &amp; Badges gesperrt.</p></div>
+    <div class="box" style="margin:0;"><h4>Pro (200k $ via HugoPay)</h4><p style="color:var(--muted);font-size:.88rem;">Direkt-Bewerbung, Leader-Chat, Favoriten &amp; Vertrauens-Badges.</p></div>
+    <div class="box" style="margin:0;"><h4>VIP (1M $ via HugoPay)</h4><p style="color:var(--muted);font-size:.88rem;">VIP-Priorität bei Bewerbungen + Erfahrungsliste zu kleinen Clans.</p></div>
+  </div>
+
+  <footer>
+    <p style="font-size:13px;color:var(--text);margin-bottom:6px;">
+      Community-Website. XClans für HugoSMP ist ein Projekt von Spielern und wird nicht von HugoSMP betrieben. Zum offiziellen Server: <a href="https://www.hugosmp.net" target="_blank">www.hugosmp.net</a>
+    </p>
+    <p>
+      <a href="#" onclick="openPrivacy();return false;">Datenschutz &amp; Kontakt</a> · Kein Glücksspiel, kein Echtgeldhandel · Zahlungen ausschließlich über HugoPay.
+    </p>
+  </footer>
+</div>
+
+<div class="modal-bg" id="clanModal" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal">
+    <h3 id="mTitle">Clan</h3>
+    <p id="mInfo" style="color:var(--muted);font-size:.9rem;margin:6px 0;"></p>
+    <div id="mPaywall" style="background:rgba(245,158,11,.1);padding:12px;border-radius:8px;margin-top:10px;text-align:center;">
+      <p style="color:var(--gold);font-weight:700;">Direkt-Bewerbung &amp; Chat erst ab Pro (200k $ über HugoPay)</p>
+      <button class="btn btn-gold" style="margin-top:8px;" onclick="setMode('pro');openClan(curClan.id);">Pro-Demo aktivieren</button>
+    </div>
+    <div id="mApply" style="display:none;margin-top:10px;">
+      <span id="vipTag" class="pill p-vip" style="display:none;margin:0 0 6px 0;">VIP-PRIORITÄT AKTIV</span>
+      <input type="text" id="appName" placeholder="Dein Minecraft-Name" />
+      <textarea id="appMsg" rows="2" placeholder="Nachricht an den Clan-Leader..."></textarea>
+      <button class="btn btn-green" style="width:100%;margin-top:8px;" onclick="sendApp()">Bewerbung absenden</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="inboxModal" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal"><h3>Meine Bewerbungen &amp; Chats</h3><div id="inboxList" style="margin-top:10px;"></div></div>
+</div>
+
+<div class="modal-bg" id="privacyModal" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal">
+    <h3>Datenschutz &amp; Kontakt</h3>
+    <p style="color:var(--muted);font-size:.88rem;margin-top:8px;">
+      <strong>Betreiber &amp; Kontakt:</strong> SprintX_DE (erreichbar über HugoSMP / Discord-Ticket).<br/><br/>
+      <strong>Gespeicherte Daten:</strong> Bei Anmeldung über HugoAuth werden Minecraft-Name, UUID, Plattform (Java/Bedrock) sowie deine selbst eingegebenen Clan-Profile, Bewerbungen und Chat-Nachrichten gespeichert.<br/><br/>
+      <strong>Speicherdauer &amp; Löschung:</strong> Daten werden auf Anfrage oder beim Trennen von HugoAuth binnen 7 Tagen gelöscht.
+    </p>
+    <button class="btn btn-dark" style="width:100%;margin-top:12px;" onclick="document.getElementById('privacyModal').style.display='none'">Schließen</button>
+  </div>
+</div>
+
+<script>
+var mode = 'free', loggedIn = false, curClan = null;
+var clans = [
+  { id:'zoom8', name:'Zoom8', tier:'free', trust:'trusted', leader:'ZoomLeader', desc:'Aktiver PvP- und Community-Clan.' },
+  { id:'alpha', name:'Clan Alpha', tier:'free', trust:'trusted', leader:'MaxPvP', desc:'Handels- und Bau-Clan mit eigenem Shop.' },
+{ id:'titan', name:'Top-Clan Titan', tier:'pro', trust:'trusted', leader:'KingTitan', desc:'Großer End- und PvP-Clan.' },
+{ id:'dark', name:'DarkDealers', tier:'pro', trust:'warn', leader:'ShadowX', desc:'Hinweis: Bei Trades immer auf sichere Abwicklung achten.' }
+];
+var smallClans = [
+{ name:'MiniBuilders', ok:true, info:'98% Positive Erfahrungen – faire Trades bestätigt.' },
+{ name:'FastRichSMP', ok:false, info:'Vorsicht – mehrere Community-Hinweise zu unfairen Deals.' }
+];
+var favs = JSON.parse(localStorage.getItem('xh_favs') || '[]');
+var apps = JSON.parse(localStorage.getItem('xh_apps') || '[]');
+function toggleDemoAuth() {
+loggedIn = !loggedIn;
+var btn = document.getElementById('authBtn');
+btn.textContent = loggedIn ? 'Angemeldet: SprintX_DE' : 'Mit HugoAuth anmelden';
+btn.style.background = loggedIn ? '#232c3d' : '#10b981';
+btn.style.color = loggedIn ? '#fff' : '#000';
+}
+function openLeaderSwitch() {
+var box = document.getElementById('leaderBox');
+box.style.display = box.style.display === 'none' ? 'block' : 'none';
+renderLeader();
+}
+function setMode(m) {
+mode = m;
+document.getElementById('modeBtn').textContent = m==='free' ? 'Modus: Free (0 $)' : m==='pro' ? 'Modus: PRO (200k $)' : 'Modus: VIP (1M $)';
+document.getElementById('alarmBox').style.display = m==='free' ? 'none' : 'block';
+document.getElementById('vipLock').style.display = m==='vip' ? 'none' : 'block';
+document.getElementById('vipList').style.display = m==='vip' ? 'block' : 'none';
+if (m==='vip') {
+var vipBox = document.getElementById('vipList');
+vipBox.innerHTML = '';
+smallClans.forEach(function(s) {
+var d = document.createElement('div');
+d.className = 'row';
+d.textContent = s.name + ' (' + (s.ok ? 'Trusted' : 'Vorsicht') + '): ' + s.info;
+vipBox.appendChild(d);
+});
+}
+updateAlarms(); render();
+}
+function nextMode() { setMode(mode==='free' ? 'pro' : mode==='pro' ? 'vip' : 'free'); }
+function toggleFav(id) {
+if (mode==='free') return alert('Favoriten-Updates sind ab Pro (200k $ via HugoPay) verfügbar!');
+favs = favs.indexOf(id)>-1 ? favs.filter(function(x){return x!==id;}) : favs.concat(id);
+localStorage.setItem('xh_favs', JSON.stringify(favs));
+updateAlarms(); render();
+}
+function updateAlarms() {
+document.getElementById('favCount').textContent = favs.length + ' Clans';
+var box = document.getElementById('alarmBox');
+if (!favs.length) { box.textContent = 'Favoriten-Status: Markiere Clans mit dem Stern für Updates!'; return; }
+box.textContent = 'Deine Favoriten: ' + favs.map(function(id){
+var c = clans.find(function(x){return x.id===id;});
+return c ? c.name + ' (' + c.leader + ')' : '';
+}).join(' | ');
+}
+function render() {
+var q = document.getElementById('search').value.toLowerCase();
+document.getElementById('appCount').textContent = apps.length;
+var listEl = document.getElementById('clanList');
+listEl.innerHTML = '';
+clans.filter(function(c){ return c.name.toLowerCase().indexOf(q)>-1; }).forEach(function(c){
+var isFav = favs.indexOf(c.id)>-1;
+var row = document.createElement('div');
+row.className = 'row';
+var left = document.createElement('div');
+var star = document.createElement('span');
+star.textContent = isFav ? '★ ' : '☆ ';
+star.style.cursor = 'pointer';
+star.style.color = isFav ? 'var(--gold)' : 'var(--muted)';
+star.onclick = function() { toggleFav(c.id); };
+var title = document.createElement('strong');
+title.textContent = c.name;
+var badge = document.createElement('span');
+badge.className = 'pill ' + (mode==='free' ? 'p-gold' : (c.trust==='trusted' ? 'p-ok' : 'p-bad'));
+badge.textContent = mode==='free' ? 'Ab Pro' : (c.trust==='trusted' ? 'Trusted' : 'Vorsicht');
+var sub = document.createElement('div');
+sub.style.color = 'var(--muted)';
+sub.style.fontSize = '0.84rem';
+sub.textContent = 'Leader: ' + c.leader + ' · ' + c.desc;
+left.appendChild(star); left.appendChild(title); left.appendChild(badge); left.appendChild(sub);
+var btn = document.createElement('button');
+btn.className = 'btn ' + (mode==='free' ? 'btn-dark' : 'btn-green');
+btn.textContent = mode==='free' ? 'Bewerben (Pro)' : 'Bewerben';
+btn.onclick = function() { openClan(c.id); };
+row.appendChild(left); row.appendChild(btn);
+listEl.appendChild(row);
+});
+}
+function openClan(id) {
+curClan = clans.find(function(x){return x.id===id;});
+document.getElementById('mTitle').textContent = curClan.name + ' (Leader: ' + curClan.leader + ')';
+document.getElementById('mInfo').textContent = curClan.desc;
+document.getElementById('mPaywall').style.display = mode==='free' ? 'block' : 'none';
+document.getElementById('mApply').style.display = mode==='free' ? 'none' : 'block';
+document.getElementById('vipTag').style.display = mode==='vip' ? 'inline-block' : 'none';
+if (loggedIn) document.getElementById('appName').value = 'SprintX_DE';
+document.getElementById('clanModal').style.display = 'flex';
+}
+function sendApp() {
+var p = document.getElementById('appName').value.trim(), m = document.getElementById('appMsg').value.trim();
+if (!p || !m) return alert('Bitte Minecraft-Name und Nachricht eingeben!');
+apps.push({ id:Date.now(), clanName:curClan.name, leader:curClan.leader, player:p, vip:mode==='vip', status:'Offen', msgs:[p+': '+m] });
+localStorage.setItem('xh_apps', JSON.stringify(apps));
+document.getElementById('clanModal').style.display = 'none';
+render(); renderLeader();
+alert('Bewerbung gesendet! Klicke auf "Clan-Leader Ansicht", um sie zu verwalten.');
+}
+function renderLeader() {
+var box = document.getElementById('leaderApps');
+box.innerHTML = '';
+var list = apps.slice().sort(function(a,b){return (b.vip?1:0)-(a.vip?1:0);});
+if (!list.length) { box.textContent = 'Noch keine Bewerbungen eingegangen.'; return; }
+list.forEach(function(a){
+var card = document.createElement('div');
+card.className = 'box';
+card.style.background = 'var(--bg)';
+card.textContent = a.player + (a.vip ? ' [VIP-PRIORITÄT]' : '') + ' für ' + a.clanName + ' (' + a.status + ') | Nachrichten: ' + a.msgs.join(' // ');
+box.appendChild(card);
+});
+}
+function openInbox() {
+var list = document.getElementById('inboxList');
+list.innerHTML = '';
+if (mode==='free') { list.textContent = 'Erst ab Pro (200k $ über HugoPay) verfügbar!'; }
+else if (!apps.length) { list.textContent = 'Noch keine Bewerbungen.'; }
+else {
+apps.forEach(function(a){
+var d = document.createElement('div');
+d.className = 'box';
+d.style.background = 'var(--bg)';
+d.textContent = a.clanName + ' (' + a.status + '): ' + a.msgs.join(' // ');
+list.appendChild(d);
+});
+}
+document.getElementById('inboxModal').style.display = 'flex';
+}
+function openPrivacy() { document.getElementById('privacyModal').style.display = 'flex'; }
+render();
+</script>
+</body>
+</html>
